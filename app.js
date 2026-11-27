@@ -74,6 +74,7 @@ function pdp(){
   evViewItem(p);
   $$('.size:not([disabled])').forEach(function(b){b.onclick=function(){$$('.size').forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed','true');chosen=b.dataset.size;$('#size-chosen').textContent='Taille choisie : '+chosen}});
   var sizes=$$('.size:not([disabled])'); if(sizes.length===1&&sizes[0].dataset.size==='Unique'){sizes[0].click()}
+  var qt=new URLSearchParams(location.search).get('taille'); if(qt&&!chosen){var tb=sizes.filter(function(b){return b.dataset.size===qt})[0];if(tb){tb.click();$('#size-chosen').textContent='Taille choisie : '+qt+' (reprise de votre filtre, modifiable)'}}
   $('#add').onclick=function(){
     if(!chosen){$('#msg').textContent='Choisissez une taille avant d’ajouter au panier.';return}
     var c=getCart(),f=null;c.forEach(function(l){if(l.slug===p.slug&&l.size===chosen)f=l});
@@ -92,17 +93,17 @@ function pdp(){
 function plp(){
   var name=document.body.dataset.list; var cards=$$('.card'); var shown=cards.map(function(c){return bySlug(c.dataset.slug)});
   evList(name,shown);
-  var q=new URLSearchParams(location.search), size=q.get('taille')||'', tri=q.get('tri')||'';
-  var f=$('#f-size'), s=$('#f-sort'); if(f)f.value=size; if(s)s.value=tri;
+  var q=new URLSearchParams(location.search), size=q.get('taille')||'', tri=q.get('tri')||'', eau=+(q.get('eau')||0), pds=+(q.get('poids')||0);
+  var f=$('#f-size'), s=$('#f-sort'); if(f)f.value=size; if(s)s.value=tri; var fe=$('#f-eau'),fp=$('#f-poids'); if(fe)fe.value=q.get('eau')||''; if(fp)fp.value=q.get('poids')||'';
   function apply(){
     var g=$('#grid'), list=cards.slice();
     if(tri==='prix-asc')list.sort(function(a,b){return bySlug(a.dataset.slug).price-bySlug(b.dataset.slug).price});
     if(tri==='prix-desc')list.sort(function(a,b){return bySlug(b.dataset.slug).price-bySlug(a.dataset.slug).price});
-    var n=0; list.forEach(function(c){var p=bySlug(c.dataset.slug);var ok=!size||(p.stock[size]>0);c.hidden=!ok;if(ok)n++;g.appendChild(c)});
+    var n=0; list.forEach(function(c){var p=bySlug(c.dataset.slug);var ok=(!size||(p.stock[size]>0))&&(!eau||(p.num&&p.num.eau>=eau))&&(!pds||(p.num&&p.num.poids<=pds));c.hidden=!ok;c.href=c.href.split('?')[0]+(size?'?taille='+encodeURIComponent(size):'');if(ok)n++;g.appendChild(c)});
     var r=$('#count'); if(r)r.textContent=n+' produit'+(n>1?'s':'');
   }
   apply();
-  function go(){var u=new URLSearchParams();if(f&&f.value)u.set('taille',f.value);if(s&&s.value)u.set('tri',s.value);location.search=u.toString()}
+  function go(){var u=new URLSearchParams();if(f&&f.value)u.set('taille',f.value);if(s&&s.value)u.set('tri',s.value);if(fe&&fe.value)u.set('eau',fe.value);if(fp&&fp.value)u.set('poids',fp.value);location.search=u.toString()}
   var ap=$('#f-apply'); if(ap)ap.onclick=go;
 }
 
