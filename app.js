@@ -28,29 +28,19 @@ cartCount();
 setTimeout(function(){var b=document.createElement('p');b.className='notice';b.style.padding='22px 12px';b.textContent='Nouveautés d’automne : découvrez la collection et nos essentiels en lin et en laine.';var slot=document.getElementById('promo-slot');if(slot){slot.appendChild(b)}else{var m=document.querySelector('main');if(m)m.insertBefore(b,m.firstChild)}},1200);
 setTimeout(function(){$$('img.blur').forEach(function(i){i.classList.remove('blur')})},2000);
 
-function readChoice(){try{return JSON.parse(LS.getItem('choix_cookies'))}catch(e){return null}}
+var CHOIX=null;
+function readChoice(){return CHOIX}
 function statlite(){var id=LS.getItem('statlite_id'); if(!id){id=rid();LS.setItem('statlite_id',id)}
   try{navigator.sendBeacon && navigator.sendBeacon('https://statlite.example/collect?id='+id+'&p='+encodeURIComponent(location.pathname))}catch(e){}}
+function effacer(cles,cookies){cles.forEach(function(k){try{LS.removeItem(k)}catch(e){}});cookies.forEach(function(k){setCookie(k,'',-1)})}
 function applyChoice(c, fresh){
   gtag('consent','update',{analytics_storage:c.analytics?'granted':'denied',ad_storage:c.ads?'granted':'denied',ad_user_data:c.ads?'granted':'denied',ad_personalization:c.ads?'granted':'denied'});
   if(c.analytics){statlite(); if(fresh) push({event:'page_view_virtuelle', page_path:location.pathname});}
-  else {try{LS.removeItem('statlite_id')}catch(e){}}
+  else {effacer(['statlite_id','cdp_anon_id'],['_rpl'])}
+  if(!c.ads){effacer(['recoplus_uid'],['_plk'])}
 }
-function saveChoice(c){LS.setItem('choix_cookies',JSON.stringify(c));setCookie('choix_cookies',c.analytics?'1':'0',180);var b=$('#cmp');if(b)b.remove();applyChoice(c,true);var m=$('main');if(m)m.focus()}
-function cmp(){
-  var c=readChoice(); if(c){applyChoice(c,false);return}
-  var d=document.createElement('section'); d.id='cmp'; d.className='cmp'; d.setAttribute('aria-labelledby','cmp-t');
-  d.innerHTML='<h2 id="cmp-t" style="margin:0 0 6px;font-size:18px">Cookies</h2><p>Nous mesurons l\'audience du site et, si vous l\'acceptez, nous utilisons des cookies publicitaires. Vous pouvez refuser aussi facilement qu\'accepter.</p>'+
-   '<div class="row"><button type="button" id="cmp-refuse" class="btn">Tout refuser</button><button type="button" id="cmp-accept" class="btn">Tout accepter</button><button type="button" id="cmp-settings" class="btn secondary" aria-expanded="false" aria-controls="cmp-panel">Paramétrer</button></div>'+
-   '<div id="cmp-panel" hidden style="margin-top:10px"><label style="font-weight:400"><input type="checkbox" id="c-an" style="width:auto"> Mesure d\'audience</label>'+
-   '<label style="font-weight:400"><input type="checkbox" id="c-ads" style="width:auto"> Publicité</label><button type="button" id="cmp-save" class="btn" style="margin-top:8px">Enregistrer mes choix</button></div>';
-  document.body.insertBefore(d, document.body.firstChild);
-  $('#cmp-accept').onclick=function(){saveChoice({analytics:true,ads:true})};
-  $('#cmp-refuse').onclick=function(){saveChoice({analytics:false,ads:false})};
-  $('#cmp-settings').onclick=function(){var p=$('#cmp-panel');p.hidden=!p.hidden;this.setAttribute('aria-expanded',String(!p.hidden))};
-  $('#cmp-save').onclick=function(){saveChoice({analytics:$('#c-an').checked,ads:$('#c-ads').checked})};
-}
-cmp();
+function depuisTCF(d){var p=(d.purpose&&d.purpose.consents)||{};
+  return {analytics:!!(p[1]&&p[8]),ads:!!(p[1]&&p[3]&&p[4]&&p[7])}}
 
 function beacon(u){try{navigator.sendBeacon&&navigator.sendBeacon(u)}catch(e){}}
 function idCookie(k){var id=getCookie(k);if(!id){id=rid();setCookie(k,id,395)}return id}
@@ -59,10 +49,21 @@ function tools(){
   var c=readChoice(), pg=encodeURIComponent(location.pathname);
   if(c&&c.analytics){beacon('https://replaylab.example/rec?sid='+idCookie('_rpl')+'&p='+pg);beacon(BASE+'cdp/collect?anon='+idLS('cdp_anon_id')+'&e=page&p='+pg+'&consent=analytics')}
   if(c&&c.ads){beacon('https://recoplus.example/events?uid='+idLS('recoplus_uid')+'&p='+pg);beacon('https://publink.example/px?id='+idCookie('_plk')+'&ev=PageView&p='+pg)}
-  beacon('https://perfwatch.example/rum?lcp=1&p='+pg);
 }
-tools();
-var _saveChoice=saveChoice; saveChoice=function(c){_saveChoice(c);tools()};
+beacon('https://perfwatch.example/rum?lcp=1&p='+encodeURIComponent(location.pathname));
+function cmp(){
+  if(typeof window.__tcfapi!=='function')return;
+  window.__tcfapi('addEventListener',2,function(d,ok){
+    if(!ok||!d||d.gdprApplies===false)return;
+    if(d.eventStatus!=='tcloaded'&&d.eventStatus!=='useractioncomplete')return;
+    var fresh=d.eventStatus==='useractioncomplete';
+    var avant=CHOIX; CHOIX=depuisTCF(d);
+    if(!fresh&&avant)return;
+    applyChoice(CHOIX,fresh); tools();
+    if(fresh){var m=$('main');if(m)m.focus({preventScroll:true})}
+  });
+}
+cmp();
 
 function item(p,size,qty){return {item_id:p.slug,item_name:p.name,item_brand:'Verlune',item_category:p.rayon,item_variant:size||undefined,price:p.price,quantity:qty||1}}
 function evViewItem(p){push({ecommerce:null});push({event:'view_item',ecommerce:{currency:'EUR',value:p.price,items:[item(p)]}})}
